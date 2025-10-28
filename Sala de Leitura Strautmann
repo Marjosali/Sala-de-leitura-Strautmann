@@ -41,3 +41,442 @@ Index.html
   </script>
 </body>
 </html>
+user.html
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SALA DE LEITURA STRAUTMANN — Usuário</title>
+  <link rel="stylesheet" href="main.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="card header-row">
+      <div>
+        <h1>Consulta ao Acervo</h1>
+        <div class="muted">Busque livros e use ferramentas de acessibilidade</div>
+      </div>
+      <div class="header-actions">
+        <button id="go-admin">Abrir como Administrador</button>
+        <button id="back-home">Voltar</button>
+      </div>
+    </header>
+
+    <main class="card">
+      <div class="controls">
+        <input id="q" placeholder="Pesquisar por título, autor, ISBN" />
+        <select id="filter-status">
+          <option value="all">Todos</option>
+          <option value="available">Disponível</option>
+          <option value="loaned">Emprestado</option>
+          <option value="reserved">Reservado</option>
+        </select>
+        <select id="sort">
+          <option value="title">Título (A→Z)</option>
+          <option value="year-desc">Ano (desc)</option>
+          <option value="year-asc">Ano (asc)</option>
+        </select>
+      </div>
+
+      <div class="access-tools" aria-label="Ferramentas de acessibilidade">
+        <label>Fonte: <button id="font-decrease">A-</button> <button id="font-reset">A</button> <button id="font-increase">A+</button></label>
+        <label><button id="contrast-toggle">Contraste</button></label>
+        <label><button id="speak-btn">Ler Selecionado</button></label>
+      </div>
+
+      <div style="overflow:auto;max-height:420px;margin-top:12px">
+        <ul id="results" class="results-list"></ul>
+      </div>
+
+      <footer>
+        <small id="count" class="muted"></small>
+      </footer>
+    </main>
+  </div>
+
+  <script src="app-user.js"></script>
+</body>
+</html>
+admin.html
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SALA DE LEITURA STRAUTMANN— Administrador</title>
+  <link rel="stylesheet" href="main.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="card header-row">
+      <div>
+        <h1>Administrador — Catálogo</h1>
+        <div class="muted">Gerencie livros (CRUD) • Dados em localStorage</div>
+      </div>
+      <div class="header-actions">
+        <button id="go-user">Abrir como Usuário</button>
+        <button id="back-home">Voltar</button>
+      </div>
+    </header>
+
+    <main class="grid two-col">
+      <section class="card">
+        <h2>Adicionar / Editar</h2>
+        <form id="book-form" autocomplete="off">
+          <input type="hidden" id="book-id" />
+          <label for="title">Título</label>
+          <input id="title" type="text" required />
+
+          <label for="author">Autor</label>
+          <input id="author" type="text" />
+
+          <label for="year">Ano</label>
+          <input id="year" type="number" min="0" max="2100" />
+
+          <label for="isbn">ISBN</label>
+          <input id="isbn" type="text" />
+
+          <label for="status">Status</label>
+          <select id="status">
+            <option value="available">Disponível</option>
+            <option value="loaned">Emprestado</option>
+            <option value="reserved">Reservado</option>
+          </select>
+
+          <label for="notes">Observações</label>
+          <textarea id="notes" rows="3"></textarea>
+
+          <div class="form-actions">
+            <button id="save-btn">Salvar</button>
+            <button id="clear-btn" type="button">Limpar</button>
+          </div>
+        </form>
+
+        <div style="margin-top:12px">
+          <button id="import-btn">Importar JSON</button>
+          <button id="export-btn">Exportar JSON</button>
+          <input id="file-input" type="file" accept="application/json" style="display:none" />
+          <button id="clear-storage">Apagar tudo</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Catálogo</h2>
+
+        <div class="controls">
+          <input id="q" placeholder="Pesquisar por título, autor, ISBN" />
+          <select id="filter-status">
+            <option value="all">Todos</option>
+            <option value="available">Disponível</option>
+            <option value="loaned">Emprestado</option>
+            <option value="reserved">Reservado</option>
+          </select>
+          <select id="sort">
+            <option value="title">Título (A→Z)</option>
+            <option value="year-desc">Ano (desc)</option>
+            <option value="year-asc">Ano (asc)</option>
+          </select>
+        </div>
+
+        <div style="overflow:auto;max-height:420px">
+          <table id="books-table" class="table">
+            <thead><tr><th>Título</th><th>Autor</th><th>Ano</th><th>ISBN</th><th>Status</th><th>Ações</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <footer>
+          <small id="count" class="muted"></small>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <script src="app-admin.js"></script>
+</body>
+</html>
+app-admin.js
+// app-admin.js
+(function(){
+  const STORAGE_KEY = 'biblioteca-js:v1';
+  const $ = id => document.getElementById(id);
+
+  // form inputs
+  const form = $('book-form');
+  const inputs = {
+    id: $('book-id'),
+    title: $('title'),
+    author: $('author'),
+    year: $('year'),
+    isbn: $('isbn'),
+    status: $('status'),
+    notes: $('notes')
+  };
+
+  const tableBody = document.querySelector('#books-table tbody');
+  const q = $('q');
+  const filterStatus = $('filter-status');
+  const sortSel = $('sort');
+  const countEl = $('count');
+  const fileInput = $('file-input');
+
+  // nav
+  $('back-home').addEventListener('click', ()=> location.href='index.html');
+  $('go-user').addEventListener('click', ()=> location.href='user.html');
+
+  // actions
+  $('import-btn').addEventListener('click', ()=> fileInput.click());
+  fileInput.addEventListener('change', handleFile);
+  $('export-btn').addEventListener('click', exportJSON);
+  $('clear-storage').addEventListener('click', ()=> {
+    if(confirm('Apagar todo o catálogo?')) {
+      books = []; save(); render();
+    }
+  });
+
+  let books = load();
+  if(books.length===0){
+    books = [
+      {id: uid(), title:'Dom Casmurro', author:'Machado de Assis', year:1899, isbn:'978-8520927648', status:'available', notes:''},
+      {id: uid(), title:'O Pequeno Príncipe', author:'Antoine de Saint-Exupéry', year:1943, isbn:'978-2070612758', status:'loaned', notes:'Emprestado até 2025-11-10'}
+    ];
+    save();
+  }
+
+  render();
+
+  // form submit
+  form.addEventListener('submit', e=>{
+    e.preventDefault();
+    const id = inputs.id.value;
+    const book = {
+      id: id || uid(),
+      title: inputs.title.value.trim(),
+      author: inputs.author.value.trim(),
+      year: inputs.year.value ? Number(inputs.year.value) : null,
+      isbn: inputs.isbn.value.trim(),
+      status: inputs.status.value,
+      notes: inputs.notes.value.trim()
+    };
+    if(!book.title) { alert('Título obrigatório'); return; }
+    if(id) {
+      books = books.map(b => b.id === id ? book : b);
+    } else {
+      books.push(book);
+    }
+    save(); render(); clearForm();
+  });
+
+  $('clear-btn').addEventListener('click', clearForm);
+  q.addEventListener('input', render);
+  filterStatus.addEventListener('change', render);
+  sortSel.addEventListener('change', render);
+
+  function handleFile(e){
+    const f = e.target.files[0];
+    if(!f) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const imported = JSON.parse(ev.target.result);
+        if(!Array.isArray(imported)) throw new Error('Formato inválido');
+        for(const b of imported) if(b.id) books.push(b);
+        save(); render(); alert('Importação concluída');
+      } catch(err) { alert('Erro ao importar: ' + err.message); }
+    };
+    reader.readAsText(f);
+    fileInput.value = '';
+  }
+
+  function exportJSON(){
+    const blob = new Blob([JSON.stringify(books, null, 2)], {type:'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'biblioteca.json'; a.click();
+  }
+
+  function render(){
+    const term = (q.value||'').trim().toLowerCase();
+    let list = books.slice();
+    if(filterStatus.value !== 'all') list = list.filter(b=>b.status===filterStatus.value);
+    if(term) list = list.filter(b => (b.title||'').toLowerCase().includes(term) || (b.author||'').toLowerCase().includes(term) || (b.isbn||'').toLowerCase().includes(term));
+    const sort = sortSel.value;
+    if(sort==='title') list.sort((a,b)=> (a.title||'').localeCompare(b.title||'', 'pt'));
+    if(sort==='year-desc') list.sort((a,b)=> (b.year||0)-(a.year||0));
+    if(sort==='year-asc') list.sort((a,b)=> (a.year||0)-(b.year||0));
+
+    tableBody.innerHTML = '';
+    for(const book of list){
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${esc(book.title||'—')}</td>
+        <td>${esc(book.author||'—')}</td>
+        <td>${book.year||'—'}</td>
+        <td>${esc(book.isbn||'—')}</td>
+        <td>${esc(book.status||'—')}</td>
+        <td class="actions">
+          <button class="edit" data-id="${book.id}">Editar</button>
+          <button class="del" data-id="${book.id}">Remover</button>
+        </td>`;
+      tableBody.appendChild(tr);
+    }
+    countEl.textContent = `${list.length} livros exibidos — total: ${books.length}`;
+    tableBody.querySelectorAll('.edit').forEach(btn=> btn.addEventListener('click', ()=> loadToForm(btn.dataset.id)));
+    tableBody.querySelectorAll('.del').forEach(btn=> btn.addEventListener('click', ()=> {
+      if(confirm('Remover este livro?')) { books = books.filter(b=>b.id!==btn.dataset.id); save(); render(); }
+    }));
+  }
+
+  function loadToForm(id){
+    const b = books.find(x=>x.id===id); if(!b) return;
+    for(const k in b) if(inputs[k]) inputs[k].value = b[k] || '';
+  }
+
+  function clearForm(){ inputs.id.value=''; form.reset(); inputs.title.focus(); }
+
+  function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(books)); }
+  function load(){ try{ const raw = localStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw) : []; }catch{ return []; } }
+
+  function uid(){ return 'id-'+Math.random().toString(36).slice(2,10); }
+  function esc(s){ return (s+'').replace(/[&<>"']/g, c=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+})();
+app-user.js
+// app-user.js
+(function(){
+  const STORAGE_KEY = 'biblioteca-js:v1';
+  const $ = id => document.getElementById(id);
+
+  const q = $('q');
+  const filterStatus = $('filter-status');
+  const sortSel = $('sort');
+  const results = $('results');
+  const countEl = $('count');
+
+  // accessibility controls
+  const fontDec = $('font-decrease');
+  const fontInc = $('font-increase');
+  const fontReset = $('font-reset');
+  const contrastToggle = $('contrast-toggle');
+  const speakBtn = $('speak-btn');
+
+  // nav
+  $('back-home').addEventListener('click', ()=> location.href='index.html');
+  $('go-admin').addEventListener('click', ()=> location.href='admin.html');
+
+  let books = load();
+  render();
+
+  q.addEventListener('input', render);
+  filterStatus.addEventListener('change', render);
+  sortSel.addEventListener('change', render);
+
+  // font controls
+  fontInc.addEventListener('click', ()=> adjustFont(1));
+  fontDec.addEventListener('click', ()=> adjustFont(-1));
+  fontReset.addEventListener('click', ()=> document.documentElement.style.setProperty('font-size','16px'));
+
+  // contrast
+  contrastToggle.addEventListener('click', ()=> {
+    document.body.classList.toggle('high-contrast');
+  });
+
+  // speech
+  speakBtn.addEventListener('click', ()=> {
+    const sel = window.getSelection().toString() || results.querySelector('li') && results.querySelector('li').dataset.speak;
+    if(!sel) { alert('Selecione um texto ou clique em um livro para falar.'); return; }
+    speakText(sel);
+  });
+
+  // click item to copy details to speech buffer (and highlight)
+  results.addEventListener('click', e=>{
+    const li = e.target.closest('li');
+    if(!li) return;
+    // set dataset.speak and speak immediately
+    const text = buildSpeakText(JSON.parse(li.dataset.book));
+    // highlight briefly
+    results.querySelectorAll('li').forEach(x=> x.classList.remove('highlight'));
+    li.classList.add('highlight');
+    setTimeout(()=> li.classList.remove('highlight'), 1200);
+    speakText(text);
+  });
+
+  function render(){
+    books = load();
+    const term = (q.value||'').trim().toLowerCase();
+    let list = books.slice();
+    if(filterStatus.value !== 'all') list = list.filter(b=>b.status===filterStatus.value);
+    if(term) list = list.filter(b => (b.title||'').toLowerCase().includes(term) || (b.author||'').toLowerCase().includes(term) || (b.isbn||'').toLowerCase().includes(term));
+    const sort = sortSel.value;
+    if(sort==='title') list.sort((a,b)=> (a.title||'').localeCompare(b.title||'', 'pt'));
+    if(sort==='year-desc') list.sort((a,b)=> (b.year||0)-(a.year||0));
+    if(sort==='year-asc') list.sort((a,b)=> (a.year||0)-(b.year||0));
+
+    results.innerHTML = '';
+    for(const book of list){
+      const li = document.createElement('li');
+      li.dataset.book = JSON.stringify(book);
+      li.dataset.speak = buildSpeakText(book);
+      li.innerHTML = `<strong>${escape(book.title||'—')}</strong> — <span class="muted">${escape(book.author||'—')}</span><br><small>${book.year||'—'} • ${escape(book.isbn||'—')} • ${escape(book.status||'—')}</small>`;
+      results.appendChild(li);
+    }
+    countEl.textContent = `${list.length} resultados — total: ${books.length}`;
+  }
+
+  function adjustFont(delta){
+    const cur = parseInt(getComputedStyle(document.documentElement).fontSize) || 16;
+    const next = Math.max(12, Math.min(24, cur + delta));
+    document.documentElement.style.setProperty('font-size', next + 'px');
+  }
+
+  function speakText(text){
+    if(!('speechSynthesis' in window)){ alert('Síntese de fala não suportada neste navegador.'); return; }
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'pt-BR';
+    window.speechSynthesis.speak(u);
+  }
+
+  function buildSpeakText(book){
+    return `${book.title || 'Sem título'} — autor: ${book.author || 'desconhecido'}. Ano: ${book.year || 'não informado'}. Status: ${book.status || 'não informado'}. ${book.notes || ''}`;
+  }
+
+  function load(){ try{ const raw = localStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw) : []; }catch{ return []; } }
+  function esc(s){ return (s+'').replace(/[&<>"']/g, c=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function escape(s){ return esc(s); }
+
+  // expose for debug if needed
+  window._biblioteca = { reload: render };
+
+})();
+main.css
+:root{
+  --bg:#f7f7fb;
+  --card:#fff;
+  --accent:#0b5cff;
+  --muted:#666;
+  --text:#111;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;color:var(--text);background:var(--bg)}
+.container{width:100%;max-width:1100px;margin:24px auto;padding:0 16px}
+.card{background:var(--card);padding:16px;border-radius:12px;box-shadow:0 6px 20px rgba(10,20,40,0.06)}
+.header-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.header-actions button{margin-left:8px}
+.muted{color:var(--muted)}
+.grid.two-col{display:grid;grid-template-columns:360px 1fr;gap:16px;margin-top:16px}
+.form-actions{display:flex;gap:8px;margin-top:10px}
+.controls{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.controls input, .controls select{padding:8px;border-radius:8px;border:1px solid #e6e9ef}
+.table{width:100%;border-collapse:collapse}
+.table th,.table td{padding:8px;border-bottom:1px solid #eef2f9;text-align:left}
+.entry-grid{display:flex;gap:12px;justify-content:space-between;margin-top:12px}
+.entry{padding:12px;border-radius:10px;background:#fff;flex:1;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.entry button{align-self:stretch}
+.small{width:420px}
+.center-page{display:flex;align-items:center;justify-content:center;height:100vh;background:var(--bg)}
+.button, button{background:var(--accent);color:#fff;border:0;padding:10px 12px;border-radius:8px;cursor:pointer}
+.results-list{list-style:none;padding:0;margin:0}
+.results-list li{padding:12px;border-bottom:1px solid #eef2f9}
+.access-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.actions button{background:transparent;color:var(--accent);border:0;cursor:pointer}
+@media (max-width:900px){ .grid.two-col{grid-template-columns:1fr} .entry-grid{flex-direction:column} }
+
