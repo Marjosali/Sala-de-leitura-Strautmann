@@ -1,0 +1,43 @@
+Index.html
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SALA DE LEITURA STRAUTMANN — Entrar</title>
+  <link rel="stylesheet" href="main.css" />
+</head>
+<body class="center-page">
+  <main class="card small">
+    <h1>SALA DE LEITURA STRAUTMANN</h1>
+    <p class="muted">Escolha o perfil de acesso</p>
+
+    <div class="entry-grid">
+      <div class="entry">
+        <h2>Administrador</h2>
+        <p class="muted">Cadastrar e gerenciar acervo</p>
+        <button id="admin-btn">Entrar como Administrador</button>
+      </div>
+
+      <div class="entry">
+        <h2>Usuário</h2>
+        <p class="muted">Pesquisar e usar recursos de acessibilidade</p>
+        <button id="user-btn">Entrar como Usuário</button>
+      </div>
+    </div>
+
+    <footer>
+      <small class="muted">Dados gravados localmente no navegador.</small>
+    </footer>
+  </main>
+
+  <script>
+    document.getElementById('admin-btn').addEventListener('click', () => {
+      window.location.href = 'admin.html';
+    });
+    document.getElementById('user-btn').addEventListener('click', () => {
+      window.location.href = 'user.html';
+    });
+  </script>
+</body>
+</html>
